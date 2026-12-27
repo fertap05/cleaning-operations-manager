@@ -14,6 +14,9 @@ create table if not exists private.business_audit (
   recorded_at timestamptz not null default now()
 );
 
+-- Defense in depth for confidential before/after snapshots.
+alter table private.business_audit enable row level security;
+
 -- This private audit trail is only readable by trusted database operators.
 revoke all on private.business_audit from public, anon, authenticated;
 

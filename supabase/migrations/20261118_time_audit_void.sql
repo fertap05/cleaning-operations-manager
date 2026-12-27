@@ -31,6 +31,9 @@ create table if not exists private.time_entry_audit (
   after_data jsonb,
   recorded_at timestamptz not null default now()
 );
+-- Defense in depth: do not leave audit data accessible via ordinary API roles.
+-- The SECURITY DEFINER audit trigger can still write as the table owner.
+alter table private.time_entry_audit enable row level security;
 revoke all on private.time_entry_audit from public, anon, authenticated;
 
 create or replace function private.audit_time_entry_change()
