@@ -31,28 +31,29 @@ export default function AuthProvider({children}:{children:ReactNode}){
   const [hasVerifiedFactor,setHasVerifiedFactor]=useState(false);
   const enrollingFactor=useRef<string|null>(null);
 
-  const validateSession=useCallback(async(current:User|null)=>{
+  const validateSession=useCallback(async(current:User|null):Promise<boolean>=>{
     // Only /auth/accept may use an invited identity before allowlisting.
     // RLS on business tables still denies non-members.
-    if(pathname==="/auth/accept"){setUser(null);setMfaRequired(false);setHasVerifiedFactor(false);return;}
-    if(!current){setUser(null);setMfaRequired(false);setHasVerifiedFactor(false);return;}
+    if(pathname==="/auth/accept"){setUser(null);setMfaRequired(false);setHasVerifiedFactor(false);return false;}
+    if(!current){setUser(null);setMfaRequired(false);setHasVerifiedFactor(false);return false;}
     const {data:member,error:memberError}=await supabase.from("admin_users")
       .select("role").eq("user_id",current.id).maybeSingle();
     if(memberError||!member){
       await supabase.auth.signOut();
       setUser(null);setMfaRequired(false);setHasVerifiedFactor(false);
-      return;
+      return false;
     }
     const {data:level,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if(levelError)throw levelError;
     if(level.currentLevel==="aal2"){
       setUser(current);setMfaRequired(false);setHasVerifiedFactor(true);
-      return;
+      return true;
     }
     const {data:factors,error:factorError}=await supabase.auth.mfa.listFactors();
     if(factorError)throw factorError;
     setUser(null);setMfaRequired(true);
     setHasVerifiedFactor((factors.totp||[]).length>0);
+    return true;
   },[pathname]);
 
   useEffect(()=>{
@@ -80,7 +81,8 @@ export default function AuthProvider({children}:{children:ReactNode}){
     const {data,error}=await supabase.auth.signInWithPassword({email,password});
     if(error)return "No se pudo iniciar sesión. Revisa el correo y la contraseña.";
     try{
-      await validateSession(data.user);
+      const permitted=await validateSession(data.user);
+      if(!permitted)return "Tu cuenta está autenticada, pero aún no tiene acceso administrativo autorizado.";
       return null;
     }catch{
       await supabase.auth.signOut();

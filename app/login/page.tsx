@@ -21,7 +21,7 @@ export default function LoginPage(){
     const failure=await signIn(email,password);
     setBusy(false);
     if(failure)setError(failure);
-    else if(!mfaRequired)router.refresh();
+    // The auth provider updates either MFA enrollment or authorized-user state.
   }
   async function startEnrollment(){
     setBusy(true);setError("");
