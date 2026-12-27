@@ -18,7 +18,7 @@ const nav=[
 export default function Shell({children}:{children:ReactNode}){
   const {user,loading,signOut}=useAuth();
   const pathname=usePathname(),router=useRouter();
-  const publicPage=pathname==="/login"||pathname==="/auth/accept";
+  const publicPage=pathname==="/login"||pathname==="/auth/accept"||pathname==="/auth/forgot-password";
   useEffect(()=>{if(!publicPage&&!loading&&!user)router.replace("/login");},[publicPage,loading,user,router]);
   if(publicPage)return <>{children}</>;
   if(loading||!user)return <main className="min-h-screen grid place-items-center text-slate-600">Verificando acceso…</main>;

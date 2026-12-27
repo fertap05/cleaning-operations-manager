@@ -79,6 +79,11 @@ export default function LoginPage(){
         <button type="button" className="btn-outline w-full" onClick={()=>void signOut()}>Cancelar y cerrar sesión</button>
         <p className="text-xs text-slate-500">Si perdiste el teléfono de autenticación, contacta al administrador técnico por otro medio. No existe recuperación automática mediante esta página.</p>
       </div>}
+      {!mfaRequired&&<p className="mt-4 text-center text-sm">
+        <a href="/auth/forgot-password" className="text-slate-700 underline underline-offset-2">
+          ¿Olvidaste tu contraseña?
+        </a>
+      </p>}
       <p className="mt-6 text-xs text-slate-500">Las cuentas se crean por invitación. No hay registro público.</p>
     </div>
   </main>;
