@@ -6,7 +6,7 @@ import type {User} from "@supabase/supabase-js";
 import {usePathname} from "next/navigation";
 import {supabase} from "@/lib/supabase";
 
-type Enrollment = {qr:string;secret:string};
+type Enrollment = {factorId:string;qr:string;secret:string};
 type AuthValue = {
   user:User|null;
   loading:boolean;
@@ -14,7 +14,7 @@ type AuthValue = {
   hasVerifiedFactor:boolean;
   signIn:(email:string,password:string)=>Promise<string|null>;
   enrollMfa:()=>Promise<{data?:Enrollment;error?:string}>;
-  verifyMfa:(code:string)=>Promise<string|null>;
+  verifyMfa:(code:string,factorId?:string)=>Promise<string|null>;
   signOut:()=>Promise<void>;
 };
 const Context=createContext<AuthValue|null>(null);
@@ -94,23 +94,33 @@ export default function AuthProvider({children}:{children:ReactNode}){
     const {data:member,error:authError}=await supabase.from("admin_users")
       .select("user_id").maybeSingle();
     if(authError||!member)return {error:"La cuenta no está autorizada."};
+
+    // A failed/abandoned enrollment leaves an unverified factor in Supabase.
+    // Remove ONLY unverified TOTP factors before generating a new QR.
+    // Never revoke an already verified factor from this enrollment flow.
+    const {data:oldFactors,error:factorError}=await supabase.auth.mfa.listFactors();
+    if(factorError||!oldFactors)return {error:"No se pudieron revisar los factores de autenticación."};
+    for(const factor of oldFactors.all.filter(f=>f.factor_type==="totp"&&f.status==="unverified")){
+      const {error:removeError}=await supabase.auth.mfa.unenroll({factorId:factor.id});
+      if(removeError)return {error:"No se pudo reiniciar la configuración MFA. No continúes con el código anterior."};
+    }
     const {data,error}=await supabase.auth.mfa.enroll({
       factorType:"totp",friendlyName:"Cleaning Manager"
     });
     if(error||!data||!data.totp)return {error:"No se pudo configurar el segundo factor."};
     enrollingFactor.current=data.id;
-    return {data:{qr:data.totp.qr_code,secret:data.totp.secret}};
+    return {data:{factorId:data.id,qr:data.totp.qr_code,secret:data.totp.secret}};
   };
 
-  const verifyMfa=async(code:string)=>{
+  const verifyMfa=async(code:string,enrollmentFactorId?:string)=>{
     if(!/^\d{6}$/.test(code))return "Introduce los 6 números de tu aplicación de autenticación.";
-    let factorId=enrollingFactor.current;
+    let factorId=enrollmentFactorId||enrollingFactor.current;
     if(!factorId){
       const {data,error}=await supabase.auth.mfa.listFactors();
       if(error)return "No se pudieron consultar los factores de acceso.";
       factorId=data.totp?.[0]?.id||null;
     }
-    if(!factorId)return "Primero configura el segundo factor de acceso.";
+    if(!factorId)return "Se perdió la configuración MFA. Cierra sesión, vuelve a entrar y genera un QR nuevo.";
     const {error}=await supabase.auth.mfa.challengeAndVerify({factorId,code});
     if(error)return "El código no es válido o ya caducó.";
     enrollingFactor.current=null;

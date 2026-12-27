@@ -12,7 +12,7 @@ export default function LoginPage(){
   const [code,setCode]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  const [enrollment,setEnrollment]=useState<{qr:string;secret:string}|null>(null);
+  const [enrollment,setEnrollment]=useState<{factorId:string;qr:string;secret:string}|null>(null);
 
   useEffect(()=>{if(!loading&&user)router.replace("/");},[user,loading,router]);
 
@@ -28,11 +28,11 @@ export default function LoginPage(){
     const result=await enrollMfa();
     setBusy(false);
     if(result.error)setError(result.error);
-    else if(result.data)setEnrollment(result.data);
+    else if(result.data){setCode("");setEnrollment(result.data);}
   }
   async function submitMfa(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");
-    const failure=await verifyMfa(code);
+    const failure=await verifyMfa(code,enrollment?.factorId);
     setBusy(false);
     if(failure)setError(failure);else router.replace("/");
   }
