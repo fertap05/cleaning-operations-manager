@@ -10,8 +10,10 @@ grant usage on schema private to authenticated;
 create table if not exists public.admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
   role text not null check (role in ('developer','owner')),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  is_active boolean not null default true
 );
+alter table public.admin_users add column if not exists is_active boolean not null default true;
 
 alter table public.jobs add column if not exists cancellation_reason text;
 alter table public.jobs add column if not exists original_job_id uuid references public.jobs(id);
@@ -28,6 +30,7 @@ as $$
     select 1 from public.admin_users
     where user_id = (select auth.uid())
       and role in ('developer','owner')
+      and is_active is true
   );
 $$;
 revoke all on function private.is_admin() from public, anon;
