@@ -36,7 +36,7 @@ revoke all on private.time_entry_audit from public, anon, authenticated;
 create or replace function private.audit_time_entry_change()
 returns trigger language plpgsql security definer
 set search_path=''
-as $
+as $$
 declare
   actor uuid := auth.uid();
   action_name text;
