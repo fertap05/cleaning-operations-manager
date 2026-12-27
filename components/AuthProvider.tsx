@@ -3,6 +3,7 @@
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import type {User} from "@supabase/supabase-js";
+import {usePathname} from "next/navigation";
 import {supabase} from "@/lib/supabase";
 
 type Enrollment = {qr:string;secret:string};
@@ -23,6 +24,7 @@ export function useAuth(){
   return ctx;
 }
 export default function AuthProvider({children}:{children:ReactNode}){
+  const pathname=usePathname();
   const [user,setUser]=useState<User|null>(null);
   const [loading,setLoading]=useState(true);
   const [mfaRequired,setMfaRequired]=useState(false);
@@ -30,6 +32,9 @@ export default function AuthProvider({children}:{children:ReactNode}){
   const enrollingFactor=useRef<string|null>(null);
 
   const validateSession=useCallback(async(current:User|null)=>{
+    // Only /auth/accept may use an invited identity before allowlisting.
+    // RLS on business tables still denies non-members.
+    if(pathname==="/auth/accept"){setUser(null);setMfaRequired(false);setHasVerifiedFactor(false);return;}
     if(!current){setUser(null);setMfaRequired(false);setHasVerifiedFactor(false);return;}
     const {data:member,error:memberError}=await supabase.from("admin_users")
       .select("role").eq("user_id",current.id).maybeSingle();
@@ -48,7 +53,7 @@ export default function AuthProvider({children}:{children:ReactNode}){
     if(factorError)throw factorError;
     setUser(null);setMfaRequired(true);
     setHasVerifiedFactor((factors.totp||[]).length>0);
-  },[]);
+  },[pathname]);
 
   useEffect(()=>{
     let active=true;
