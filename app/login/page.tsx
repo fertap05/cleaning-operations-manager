@@ -6,13 +6,14 @@ import {useAuth} from "@/components/AuthProvider";
 
 export default function LoginPage(){
   const router=useRouter();
-  const {user,loading,mfaRequired,hasVerifiedFactor,signIn,enrollMfa,verifyMfa,signOut}=useAuth();
+  const {user,loading,mfaRequired,hasVerifiedFactor,verifiedFactors,signIn,enrollMfa,verifyMfa,signOut}=useAuth();
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
   const [code,setCode]=useState("");
+  const [selectedFactor,setSelectedFactor]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  const [enrollment,setEnrollment]=useState<{factorId:string;qr:string;secret:string}|null>(null);
+  const [enrollment,setEnrollment]=useState<{factorId:string;qr:string}|null>(null);
 
   useEffect(()=>{if(!loading&&user)router.replace("/");},[user,loading,router]);
 
@@ -32,9 +33,9 @@ export default function LoginPage(){
   }
   async function submitMfa(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");
-    const failure=await verifyMfa(code,enrollment?.factorId);
+    const failure=await verifyMfa(code,enrollment?.factorId||(selectedFactor||undefined));
     setBusy(false);
-    if(failure)setError(failure);else router.replace("/");
+    if(failure)setError(failure);else {setCode("");setEnrollment(null);setSelectedFactor("");router.replace("/");}
   }
   return <main className="grid min-h-screen place-items-center bg-slate-100 p-4">
     <div className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-sm">
@@ -63,9 +64,14 @@ export default function LoginPage(){
           <p className="text-sm text-slate-600">Escanea este QR con tu aplicación de autenticación. No compartas la imagen ni la clave.</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={enrollment.qr} alt="Código QR para configurar autenticación de dos pasos" className="mx-auto max-h-56 max-w-full"/>
-          <p className="break-all rounded-lg bg-slate-50 p-2 text-xs">Clave manual (privada): {enrollment.secret}</p>
         </>}
         {(hasVerifiedFactor||enrollment)&&<form onSubmit={submitMfa} className="space-y-3">
+          {!enrollment&&verifiedFactors.length>1&&<label className="block text-sm font-medium" htmlFor="mfa-factor">Autenticador
+            <select id="mfa-factor" required className="field mt-2" value={selectedFactor} onChange={e=>{setSelectedFactor(e.target.value);setCode("");}}>
+              <option value="">Selecciona tu autenticador</option>
+              {verifiedFactors.map(f=><option key={f.id} value={f.id}>{f.friendlyName}</option>)}
+            </select>
+          </label>}
           <label className="block text-sm font-medium" htmlFor="mfa-code">Código de 6 dígitos
             <input id="mfa-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}"
               maxLength={6} required className="field mt-2" value={code}
@@ -76,7 +82,7 @@ export default function LoginPage(){
           </button>
         </form>}
         {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="button" className="btn-outline w-full" onClick={()=>void signOut()}>Cancelar y cerrar sesión</button>
+        <button type="button" className="btn-outline w-full" onClick={()=>{setEnrollment(null);setCode("");setSelectedFactor("");setPassword("");void signOut().then(failure=>setError(failure||""));}}>Cancelar y cerrar sesión</button>
         <p className="text-xs text-slate-500">Si perdiste el teléfono de autenticación, contacta al administrador técnico por otro medio. No existe recuperación automática mediante esta página.</p>
       </div>}
       {!mfaRequired&&<p className="mt-4 text-center text-sm">

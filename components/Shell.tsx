@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {useEffect} from "react";
+import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {useAuth} from "@/components/AuthProvider";
 const nav=[
@@ -18,6 +18,7 @@ const nav=[
 export default function Shell({children}:{children:ReactNode}){
   const {user,loading,signOut}=useAuth();
   const pathname=usePathname(),router=useRouter();
+  const [signOutError,setSignOutError]=useState("");
   const publicPage=pathname==="/login"||pathname==="/auth/accept"||pathname==="/auth/forgot-password";
   useEffect(()=>{if(!publicPage&&!loading&&!user)router.replace("/login");},[publicPage,loading,user,router]);
   if(publicPage)return <>{children}</>;
@@ -36,7 +37,9 @@ export default function Shell({children}:{children:ReactNode}){
       </nav>
       <div className="px-5 pb-4 lg:mt-8">
         <p className="mb-2 max-w-full truncate text-xs text-slate-500">{user.email}</p>
-        <button type="button" onClick={()=>void signOut()} className="rounded-lg border px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">Cerrar sesión</button>
+        <Link href="/security" className="mb-2 block text-sm font-medium text-slate-700 underline">Seguridad de mi cuenta</Link>
+        <button type="button" onClick={()=>void signOut().then(error=>setSignOutError(error||""))} className="rounded-lg border px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">Cerrar sesión</button>
+        {signOutError&&<p role="alert" className="mt-2 text-xs text-red-700">{signOutError}</p>}
       </div>
     </aside>
     <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
